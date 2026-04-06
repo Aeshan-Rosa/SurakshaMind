@@ -73,6 +73,40 @@ class ExerciseModel {
   final List<ExercisePhase> phases;
 }
 
+class DoctorProfile {
+  const DoctorProfile({
+    required this.id,
+    required this.nameEnglish,
+    required this.nameSinhala,
+    required this.specialtyEnglish,
+    required this.specialtySinhala,
+    required this.approachEnglish,
+    required this.approachSinhala,
+    required this.availabilityEnglish,
+    required this.availabilitySinhala,
+    required this.modeEnglish,
+    required this.modeSinhala,
+    required this.languagesEnglish,
+    required this.languagesSinhala,
+    required this.isAvailableToday,
+  });
+
+  final String id;
+  final String nameEnglish;
+  final String nameSinhala;
+  final String specialtyEnglish;
+  final String specialtySinhala;
+  final String approachEnglish;
+  final String approachSinhala;
+  final String availabilityEnglish;
+  final String availabilitySinhala;
+  final String modeEnglish;
+  final String modeSinhala;
+  final String languagesEnglish;
+  final String languagesSinhala;
+  final bool isAvailableToday;
+}
+
 class SurakshaMindApp extends StatefulWidget {
   const SurakshaMindApp({super.key});
 
@@ -82,6 +116,7 @@ class SurakshaMindApp extends StatefulWidget {
 
 class _SurakshaMindAppState extends State<SurakshaMindApp> {
   AppLanguage _language = AppLanguage.english;
+  bool _languageSelected = false;
   bool _completedOnboarding = false;
   bool _notificationsEnabled = true;
   bool _gentleRemindersEnabled = true;
@@ -89,6 +124,7 @@ class _SurakshaMindAppState extends State<SurakshaMindApp> {
   int _selectedTab = 0;
   int _calmMinutes = 42;
   int _completedSessions = 5;
+  String? _selectedDoctorId;
   late List<MoodEntry> _moodEntries = _seedMoodEntries();
   final List<ChatMessage> _messages = [];
 
@@ -121,6 +157,25 @@ class _SurakshaMindAppState extends State<SurakshaMindApp> {
     });
   }
 
+  void _chooseInitialLanguage(AppLanguage language) {
+    setState(() {
+      _languageSelected = true;
+      _language = language;
+      if (_messages.isNotEmpty && !_messages.first.isUser) {
+        _messages[0] = ChatMessage(
+          text: t(
+            _language,
+            'Hello, I am here with you. You can share how you feel in English or Sinhala, and we can take one gentle step at a time.',
+            'හෙලෝ, මම ඔබත් සමඟයි. ඔබට ඉංග්‍රීසි හෝ සිංහලෙන් ඔබේ හැඟීම් බෙදාගන්න පුළුවන්. අපි ටිකෙන් ටික සන්සුන් පියවරක් ගමු.',
+          ),
+          isUser: false,
+          timestamp: _messages.first.timestamp,
+          detectedMood: MoodType.calm,
+        );
+      }
+    });
+  }
+
   void _setLanguage(AppLanguage language) {
     setState(() {
       _language = language;
@@ -129,7 +184,7 @@ class _SurakshaMindAppState extends State<SurakshaMindApp> {
           text: t(
             _language,
             'Hello, I am here with you. You can share how you feel in English or Sinhala, and we can take one gentle step at a time.',
-            'හෙලෝ, මම ඔබත් සමඟයි. ඔබට ඉංග්‍රීසි හෝ සිංහලෙන් ඔබේ හැඟීම් බෙදාගන්න පුළුවන්. අපි ටික ටික සන්සුන් පියවරක් ගමු.',
+            'හෙලෝ, මම ඔබත් සමඟයි. ඔබට ඉංග්‍රීසි හෝ සිංහලෙන් ඔබේ හැඟීම් බෙදාගන්න පුළුවන්. අපි ටිකෙන් ටික සන්සුන් පියවරක් ගමු.',
           ),
           isUser: false,
           timestamp: _messages.first.timestamp,
@@ -223,6 +278,12 @@ class _SurakshaMindAppState extends State<SurakshaMindApp> {
     });
   }
 
+  void _selectDoctor(String doctorId) {
+    setState(() {
+      _selectedDoctorId = doctorId;
+    });
+  }
+
   Future<void> _openSettings() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -249,6 +310,18 @@ class _SurakshaMindAppState extends State<SurakshaMindApp> {
           calmMinutes: _calmMinutes,
           completedSessions: _completedSessions,
           chatMessages: _messages.where((message) => message.isUser).length,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openTherapy() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => TherapyScreen(
+          language: _language,
+          selectedDoctorId: _selectedDoctorId,
+          onDoctorSelected: _selectDoctor,
         ),
       ),
     );
@@ -333,10 +406,11 @@ class _SurakshaMindAppState extends State<SurakshaMindApp> {
       title: 'Suraksha Mind',
       debugShowCheckedModeBanner: false,
       theme: theme,
-      home: !_completedOnboarding
+      home: !_languageSelected
+          ? LanguageSelectionScreen(onLanguageSelected: _chooseInitialLanguage)
+          : !_completedOnboarding
           ? OnboardingScreen(
               language: _language,
-              onLanguageChanged: _setLanguage,
               onComplete: _completeOnboarding,
             )
           : MainShell(
@@ -354,7 +428,167 @@ class _SurakshaMindAppState extends State<SurakshaMindApp> {
               onExerciseCompleted: _recordExerciseCompletion,
               onOpenSettings: _openSettings,
               onOpenProgress: _openProgress,
+              onOpenTherapy: _openTherapy,
             ),
+    );
+  }
+}
+
+class LanguageSelectionScreen extends StatelessWidget {
+  const LanguageSelectionScreen({required this.onLanguageSelected, super.key});
+
+  final ValueChanged<AppLanguage> onLanguageSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFF5FFFD), Color(0xFFEAF9F7), kLightCream],
+          ),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.82),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    'Suraksha Mind',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  'Choose your language\nඔබේ භාෂාව තෝරන්න',
+                  style: Theme.of(context).textTheme.headlineLarge,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Pick English or Sinhala to continue.\nඉදිරියට යාමට ඉංග්‍රීසි හෝ සිංහල තෝරන්න.',
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+                const SizedBox(height: 28),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(28),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(36),
+                    boxShadow: [
+                      BoxShadow(
+                        color: kSoftTeal.withValues(alpha: 0.12),
+                        blurRadius: 24,
+                        offset: const Offset(0, 18),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    children: [
+                      _LanguageOptionButton(
+                        key: const Key('language-english'),
+                        title: 'English',
+                        subtitle: 'Continue in English',
+                        icon: Icons.language_rounded,
+                        onTap: () => onLanguageSelected(AppLanguage.english),
+                      ),
+                      const SizedBox(height: 14),
+                      _LanguageOptionButton(
+                        key: const Key('language-sinhala'),
+                        title: 'සිංහල',
+                        subtitle: 'සිංහලෙන් ඉදිරියට යන්න',
+                        icon: Icons.translate_rounded,
+                        onTap: () => onLanguageSelected(AppLanguage.sinhala),
+                      ),
+                    ],
+                  ),
+                ),
+                const Spacer(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LanguageOptionButton extends StatelessWidget {
+  const _LanguageOptionButton({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.onTap,
+    super.key,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton(
+        onPressed: onTap,
+        style: FilledButton.styleFrom(
+          backgroundColor: kDeepTeal,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.all(20),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Icon(icon, color: Colors.white),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.titleMedium?.copyWith(color: Colors.white),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Colors.white.withValues(alpha: 0.9),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.arrow_forward_rounded),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -362,13 +596,11 @@ class _SurakshaMindAppState extends State<SurakshaMindApp> {
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({
     required this.language,
-    required this.onLanguageChanged,
     required this.onComplete,
     super.key,
   });
 
   final AppLanguage language;
-  final ValueChanged<AppLanguage> onLanguageChanged;
   final VoidCallback onComplete;
 
   @override
@@ -402,7 +634,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final language = widget.language;
     final pages = [
       _OnboardingContent(
-        badge: t(language, 'Private support', 'පෞද්ගලික සහාය'),
+        badge: t(language, 'Welcome', 'සාදරයෙන් පිළිගනිමු'),
         title: t(
           language,
           'A calm space for difficult days',
@@ -419,57 +651,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
       ),
       _OnboardingContent(
-        badge: t(language, 'Choose language', 'භාෂාව තෝරන්න'),
-        title: t(
-          language,
-          'Support in English and Sinhala',
-          'ඉංග්‍රීසි සහ සිංහලෙන් සහාය',
-        ),
-        description: t(
-          language,
-          'Switch languages anytime so the app feels familiar, welcoming, and easy to use.',
-          'ඔබට හුරුපුරුදු, සාදර සහ පහසු අත්දැකීමක් සඳහා ඔබට ඕනෑම වෙලාවක භාෂාව මාරු කළ හැක.',
-        ),
-        visual: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            SegmentedButton<AppLanguage>(
-              segments: [
-                ButtonSegment<AppLanguage>(
-                  value: AppLanguage.english,
-                  label: const Text('English'),
-                ),
-                ButtonSegment<AppLanguage>(
-                  value: AppLanguage.sinhala,
-                  label: const Text('සිංහල'),
-                ),
-              ],
-              selected: {widget.language},
-              onSelectionChanged: (selection) {
-                widget.onLanguageChanged(selection.first);
-                setState(() {});
-              },
-            ),
-            const SizedBox(height: 20),
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.72),
-                borderRadius: BorderRadius.circular(22),
-              ),
-              child: Text(
-                t(
-                  language,
-                  'Your words, reminders, and exercises adapt instantly.',
-                  'ඔබේ වචන, මතක් කිරීම්, සහ ව්‍යායාම වහාම ඔබේ භාෂාවට හැඩගැසෙයි.',
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ],
-        ),
-      ),
-      _OnboardingContent(
         badge: t(language, 'Privacy first', 'රහස්‍යතාව පළමුව'),
         title: t(
           language,
@@ -479,11 +660,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         description: t(
           language,
           'No account is needed for the basic experience. Your mood check-ins stay on the device in this starter build.',
-          'මූලික අත්දැකීම සඳහා ගිණුමක් අවශ්‍ය නැහැ. මේ ආරම්භක build එකේ ඔබේ mood check-ins දුරකථනය තුළම තබාගනී.',
+          'මූලික අත්දැකීම සඳහා ගිණුමක් අවශ්‍ය නැහැ. මෙම මූලික අනුවාදයේ ඔබගේ මනෝභාව සටහන් උපාංගය තුළම තබාගනී.',
         ),
         visual: const _IllustrationCard(
           gradient: [kCalmGreen, kSoftTeal],
           icon: Icons.shield_moon_rounded,
+        ),
+      ),
+      _OnboardingContent(
+        badge: t(language, 'Extra care', 'අමතර සහාය'),
+        title: t(
+          language,
+          'Online sessions and trusted doctors',
+          'මාර්ගගත සැසි සහ විශ්වාසවන්ත වෛද්‍යවරු',
+        ),
+        description: t(
+          language,
+          'Choose an available counselor or doctor for a remote session whenever you need more personal support.',
+          'ඔබට වැඩි පෞද්ගලික සහාය අවශ්‍ය වෙලාවක මාර්ගගත සැසියක් සඳහා ලබාගත හැකි උපදේශකයෙකු හෝ වෛද්‍යවරයෙකු තෝරන්න.',
+        ),
+        visual: const _IllustrationCard(
+          gradient: [Color(0xFF8EC5FC), Color(0xFFE0C3FC)],
+          icon: Icons.video_camera_front_rounded,
         ),
       ),
     ];
@@ -724,6 +922,7 @@ class MainShell extends StatelessWidget {
     required this.onExerciseCompleted,
     required this.onOpenSettings,
     required this.onOpenProgress,
+    required this.onOpenTherapy,
     super.key,
   });
 
@@ -741,6 +940,7 @@ class MainShell extends StatelessWidget {
   final ValueChanged<int> onExerciseCompleted;
   final VoidCallback onOpenSettings;
   final VoidCallback onOpenProgress;
+  final VoidCallback onOpenTherapy;
 
   @override
   Widget build(BuildContext context) {
@@ -763,6 +963,7 @@ class MainShell extends StatelessWidget {
         onOpenTab: onTabSelected,
         onOpenProgress: onOpenProgress,
         onOpenSettings: onOpenSettings,
+        onOpenTherapy: onOpenTherapy,
       ),
       ChatScreen(
         language: language,
@@ -772,7 +973,11 @@ class MainShell extends StatelessWidget {
       ),
       MoodTrackerScreen(language: language, moodEntries: moodEntries),
       ExercisesScreen(language: language, onCompleted: onExerciseCompleted),
-      SupportScreen(language: language, onOpenChat: () => onTabSelected(1)),
+      SupportScreen(
+        language: language,
+        onOpenChat: () => onTabSelected(1),
+        onOpenTherapy: onOpenTherapy,
+      ),
     ];
 
     return Scaffold(
@@ -847,6 +1052,7 @@ class HomeScreen extends StatelessWidget {
     required this.onOpenTab,
     required this.onOpenProgress,
     required this.onOpenSettings,
+    required this.onOpenTherapy,
     super.key,
   });
 
@@ -859,6 +1065,7 @@ class HomeScreen extends StatelessWidget {
   final ValueChanged<int> onOpenTab;
   final VoidCallback onOpenProgress;
   final VoidCallback onOpenSettings;
+  final VoidCallback onOpenTherapy;
 
   @override
   Widget build(BuildContext context) {
@@ -904,7 +1111,11 @@ class HomeScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        t(language, 'Private and local', 'පෞද්ගලික සහ local'),
+                        t(
+                          language,
+                          'Private and local',
+                          'පෞද්ගලික සහ උපාංගයේ පමණි',
+                        ),
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
@@ -936,7 +1147,7 @@ class HomeScreen extends StatelessWidget {
                   t(
                     language,
                     'Check in privately, talk to the AI companion, or start a calming exercise.',
-                    'පෞද්ගලිකව mood check කරන්න, AI companion සමඟ කතා කරන්න, නැත්නම් සන්සුන් වීමේ ව්‍යායාමයක් ආරම්භ කරන්න.',
+                    'පෞද්ගලිකව මනෝභාවය සටහන් කරන්න, AI මිතුරා සමඟ කතා කරන්න, නැත්නම් සන්සුන් වීමේ ව්‍යායාමයක් ආරම්භ කරන්න.',
                   ),
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                     color: Colors.white.withValues(alpha: 0.92),
@@ -967,11 +1178,7 @@ class HomeScreen extends StatelessWidget {
                 child: MetricCard(
                   title: t(language, 'Streak', 'අඛණ්ඩ දින'),
                   value: '$streak',
-                  subtitle: t(
-                    language,
-                    'days of check-ins',
-                    'දින mood check-ins',
-                  ),
+                  subtitle: t(language, 'days of check-ins', 'සටහන් කළ දින'),
                   icon: Icons.local_fire_department_rounded,
                   iconColor: const Color(0xFFE67E22),
                   background: kWarmCard,
@@ -1017,18 +1224,30 @@ class HomeScreen extends StatelessWidget {
                 onTap: () => onOpenTab(1),
               ),
               HomeActionCard(
-                title: t(language, 'Mood tracker', 'Mood tracker'),
-                subtitle: t(language, 'See your patterns', 'ඔබේ pattern බලන්න'),
+                title: t(language, 'Mood tracker', 'මනෝභාව සටහන'),
+                subtitle: t(language, 'See your patterns', 'ඔබගේ රටා බලන්න'),
                 icon: Icons.calendar_month_rounded,
                 accent: kCalmGreen,
                 onTap: () => onOpenTab(2),
+              ),
+              HomeActionCard(
+                key: const Key('quick-therapy'),
+                title: t(language, 'Online therapy', 'මාර්ගගත ප්‍රතිකාර'),
+                subtitle: t(
+                  language,
+                  'Choose an available doctor',
+                  'ලබාගත හැකි වෛද්‍යවරයෙකු තෝරන්න',
+                ),
+                icon: Icons.video_camera_front_rounded,
+                accent: const Color(0xFF8EC5FC),
+                onTap: onOpenTherapy,
               ),
               HomeActionCard(
                 title: t(language, 'Breathing', 'හුස්ම ව්‍යායාම'),
                 subtitle: t(
                   language,
                   'Ground yourself gently',
-                  'සන්සුන් වෙන්න',
+                  'ශරීරය සන්සුන් කරගන්න',
                 ),
                 icon: Icons.self_improvement_rounded,
                 accent: kGentleBlue,
@@ -1050,7 +1269,7 @@ class HomeScreen extends StatelessWidget {
                 subtitle: t(
                   language,
                   '$completedSessions calm sessions',
-                  '$completedSessions සන්සුන් session',
+                  'සම්පූර්ණ කළ සැසි $completedSessions',
                 ),
                 icon: Icons.insights_rounded,
                 accent: const Color(0xFF82C91E),
@@ -1370,7 +1589,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     t(
                       widget.language,
                       'Share what is on your mind. The companion responds with supportive, local-first guidance.',
-                      'ඔබේ සිතේ තියෙන දේ කියන්න. companion එක local-first supportive guidance සමඟ ප්‍රතිචාර දෙනවා.',
+                      'ඔබේ සිතේ තිබෙන දේ කියන්න. AI මිතුරා උණුසුම් සහායක මාර්ගෝපදේශනයක් සමඟ ප්‍රතිචාර දෙනවා.',
                     ),
                   ),
                 ),
@@ -1503,7 +1722,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                     const SizedBox(width: 10),
                     IconButton.filledTonal(
-                      tooltip: t(widget.language, 'Voice demo', 'Voice demo'),
+                      tooltip: t(widget.language, 'Voice demo', 'හඬ ආදර්ශය'),
                       onPressed: widget.onVoiceDemo,
                       icon: const Icon(Icons.mic_rounded),
                     ),
@@ -1561,7 +1780,7 @@ class MoodTrackerScreen extends StatelessWidget {
                 child: MetricCard(
                   title: t(language, 'Entries', 'සටහන්'),
                   value: '$total',
-                  subtitle: t(language, 'mood check-ins', 'mood check-ins'),
+                  subtitle: t(language, 'mood check-ins', 'මනෝභාව සටහන්'),
                   icon: Icons.edit_note_rounded,
                   iconColor: kSoftTeal,
                   background: Colors.white,
@@ -1597,7 +1816,7 @@ class MoodTrackerScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  t(language, 'Mood calendar', 'Mood calendar'),
+                  t(language, 'Mood calendar', 'මනෝභාව දින දර්ශනය'),
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 6),
@@ -1605,7 +1824,7 @@ class MoodTrackerScreen extends StatelessWidget {
                   t(
                     language,
                     'A simple 4-week view of your recent check-ins.',
-                    'ඔබගේ අලුත්ම සති 4 mood check-ins සරලව බලන්න.',
+                    'ඔබගේ අලුත්ම සති 4 මනෝභාව සටහන් සරලව බලන්න.',
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -1686,7 +1905,7 @@ class MoodTrackerScreen extends StatelessWidget {
                     ),
                 const SizedBox(height: 4),
                 Text(
-                  '${t(language, 'Most common mood', 'වැඩිපුරම තිබුණු mood')}: ${moodEmoji(commonMood)} ${moodLabel(language, commonMood)}',
+                  '${t(language, 'Most common mood', 'වැඩිපුරම පෙනුණු හැඟීම')}: ${moodEmoji(commonMood)} ${moodLabel(language, commonMood)}',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ],
@@ -1996,11 +2215,13 @@ class SupportScreen extends StatelessWidget {
   const SupportScreen({
     required this.language,
     required this.onOpenChat,
+    required this.onOpenTherapy,
     super.key,
   });
 
   final AppLanguage language;
   final VoidCallback onOpenChat;
+  final VoidCallback onOpenTherapy;
 
   Future<void> _copyNumber(BuildContext context, String number) async {
     await Clipboard.setData(ClipboardData(text: number));
@@ -2123,7 +2344,7 @@ class SupportScreen extends StatelessWidget {
                   t(
                     language,
                     'Use one tap to open helpline details, copy the number, or move to the chat companion.',
-                    'එක් tap එකකින් helpline විස්තර බලන්න, අංකය copy කරන්න, නැත්නම් chat companion වෙත යන්න.',
+                    'එක් තට්ටුවකින් හෙල්ප්ලයින් විස්තර බලන්න, අංකය පිටපත් කරන්න, නැත්නම් කතාබස් මිතුරා වෙත යන්න.',
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -2180,15 +2401,30 @@ class SupportScreen extends StatelessWidget {
             title: t(
               language,
               'Talk to AI companion',
-              'AI companion සමඟ කතා කරන්න',
+              'AI මිතුරා සමඟ කතා කරන්න',
             ),
             subtitle: t(
               language,
               'Move to the private chat screen',
-              'පෞද්ගලික chat screen එකට යන්න',
+              'පෞද්ගලික කතාබස් තිරයට යන්න',
             ),
             icon: Icons.chat_rounded,
             onTap: onOpenChat,
+          ),
+          const SizedBox(height: 12),
+          SupportTile(
+            title: t(
+              language,
+              'Online therapy sessions',
+              'මාර්ගගත ප්‍රතිකාර සැසි',
+            ),
+            subtitle: t(
+              language,
+              'Choose available doctors and counselors',
+              'ලබාගත හැකි වෛද්‍යවරුන් සහ උපදේශකයන් තෝරන්න',
+            ),
+            icon: Icons.video_call_rounded,
+            onTap: onOpenTherapy,
           ),
           const SizedBox(height: 20),
           Container(
@@ -2201,7 +2437,11 @@ class SupportScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  t(language, 'Grounding checklist', 'Grounding checklist'),
+                  t(
+                    language,
+                    'Grounding checklist',
+                    'සන්සුන් කරගැනීමේ ලැයිස්තුව',
+                  ),
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 14),
@@ -2306,6 +2546,356 @@ class SupportTile extends StatelessWidget {
   }
 }
 
+class TherapyScreen extends StatelessWidget {
+  const TherapyScreen({
+    required this.language,
+    required this.selectedDoctorId,
+    required this.onDoctorSelected,
+    super.key,
+  });
+
+  final AppLanguage language;
+  final String? selectedDoctorId;
+  final ValueChanged<String> onDoctorSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedDoctor = doctorById(selectedDoctorId);
+    final availableDoctors = kDoctors
+        .where((doctor) => doctor.isAvailableToday)
+        .toList();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(t(language, 'Online therapy', 'මාර්ගගත ප්‍රතිකාර')),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFE9F6FF), Colors.white],
+              ),
+              borderRadius: BorderRadius.circular(30),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    t(language, 'Remote support', 'දුරස්ථ සහාය'),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  t(
+                    language,
+                    'Choose a doctor or counselor for an online session',
+                    'මාර්ගගත සැසියක් සඳහා වෛද්‍යවරයෙකු හෝ උපදේශකයෙකු තෝරන්න',
+                  ),
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  t(
+                    language,
+                    'This demo screen helps users explore available professionals, session modes, and time slots before real booking is connected.',
+                    'මෙම demo තිරය සත්‍ය වෙන්කිරීම සම්බන්ධ කිරීමට පෙර ලබාගත හැකි වෘත්තිකයන්, සැසි ආකාර, සහ වේලාවන් බැලීමට උපකාර කරයි.',
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    TherapyFactChip(
+                      label: t(language, 'Video sessions', 'වීඩියෝ සැසි'),
+                    ),
+                    TherapyFactChip(
+                      label: t(language, 'Chat follow-up', 'කතාබස් පසුසහාය'),
+                    ),
+                    TherapyFactChip(
+                      label: t(
+                        language,
+                        'Sinhala and English',
+                        'සිංහල සහ ඉංග්‍රීසි',
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (selectedDoctor != null) ...[
+            const SizedBox(height: 20),
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEAF9F7),
+                borderRadius: BorderRadius.circular(28),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t(language, 'Selected doctor', 'තෝරාගත් වෛද්‍යවරයා'),
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    doctorName(language, selectedDoctor),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(doctorSpecialty(language, selectedDoctor)),
+                  const SizedBox(height: 12),
+                  Text(
+                    '${t(language, 'Available slot', 'ලබාගත හැකි වේලාව')}: ${doctorAvailability(language, selectedDoctor)}',
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 20),
+          Text(
+            t(language, 'Available professionals', 'ලබාගත හැකි වෘත්තිකයන්'),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 14),
+          ...availableDoctors.map(
+            (doctor) => Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: DoctorCard(
+                language: language,
+                doctor: doctor,
+                isSelected: selectedDoctorId == doctor.id,
+                onSelected: () {
+                  onDoctorSelected(doctor.id);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        t(
+                          language,
+                          'Selected ${doctor.nameEnglish} for the next online session.',
+                          '${doctor.nameSinhala} මීළඟ මාර්ගගත සැසිය සඳහා තෝරාගත්තා.',
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(28),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t(language, 'Before your session', 'සැසියට පෙර'),
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 14),
+                ...[
+                  t(
+                    language,
+                    'Find a quiet place with a charged phone.',
+                    'නිශ්ශබ්ද ස්ථානයක් සහ charge කළ දුරකථනයක් සූදානම් කරගන්න.',
+                  ),
+                  t(
+                    language,
+                    'Keep water nearby and use headphones if possible.',
+                    'වතුර අසළ තබාගන්න සහ හැකි නම් හෙඩ්ෆෝන් භාවිතා කරන්න.',
+                  ),
+                  t(
+                    language,
+                    'Write one or two things you want help with.',
+                    'ඔබට උදව් අවශ්‍ය කරුණු එකක් හෝ දෙකක් ලියා තබන්න.',
+                  ),
+                ].map(
+                  (item) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.only(top: 4),
+                          child: Icon(
+                            Icons.check_circle_rounded,
+                            size: 18,
+                            color: kSoftTeal,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(item)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class TherapyFactChip extends StatelessWidget {
+  const TherapyFactChip({required this.label, super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+    );
+  }
+}
+
+class DoctorCard extends StatelessWidget {
+  const DoctorCard({
+    required this.language,
+    required this.doctor,
+    required this.isSelected,
+    required this.onSelected,
+    super.key,
+  });
+
+  final AppLanguage language;
+  final DoctorProfile doctor;
+  final bool isSelected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(
+          color: isSelected ? kSoftTeal : Colors.transparent,
+          width: 1.4,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: kGentleBlue.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: const Icon(Icons.person_rounded, color: kDeepTeal),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      doctorName(language, doctor),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(doctorSpecialty(language, doctor)),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF9F7),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  t(language, 'Available', 'ලබාගත හැක'),
+                  style: const TextStyle(
+                    color: kDeepTeal,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text(doctorApproach(language, doctor)),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              TherapyFactChip(
+                label:
+                    '${t(language, 'Mode', 'ක්‍රමය')}: ${doctorMode(language, doctor)}',
+              ),
+              TherapyFactChip(
+                label:
+                    '${t(language, 'Languages', 'භාෂා')}: ${doctorLanguages(language, doctor)}',
+              ),
+              TherapyFactChip(
+                label:
+                    '${t(language, 'Time', 'වේලාව')}: ${doctorAvailability(language, doctor)}',
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              key: Key('choose-doctor-${doctor.id}'),
+              onPressed: onSelected,
+              icon: Icon(
+                isSelected
+                    ? Icons.check_circle_rounded
+                    : Icons.video_call_rounded,
+              ),
+              label: Text(
+                isSelected
+                    ? t(language, 'Selected', 'තෝරාගෙන ඇත')
+                    : t(language, 'Choose doctor', 'වෛද්‍යවරයා තෝරන්න'),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     required this.language,
@@ -2396,7 +2986,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     t(
                       _language,
                       'Allow calming prompts and updates',
-                      'සන්සුන් prompts සහ updates ලබාගන්න',
+                      'සන්සුන් කිරීමේ මතක් කිරීම් සහ යාවත්කාලීන ලබාගන්න',
                     ),
                   ),
                   onChanged: (value) {
@@ -2416,7 +3006,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     t(
                       _language,
                       'Encouragement for check-ins and breathing',
-                      'check-ins සහ හුස්ම ව්‍යායාම සඳහා උද්යෝගය',
+                      'මනෝභාව සටහන් සහ හුස්ම ව්‍යායාම සඳහා උද්යෝගය',
                     ),
                   ),
                   onChanged: (value) {
@@ -2429,12 +3019,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 SwitchListTile(
                   value: _privacyModeEnabled,
-                  title: Text(t(_language, 'Privacy mode', 'Privacy mode')),
+                  title: Text(
+                    t(_language, 'Privacy mode', 'රහස්‍යතා ප්‍රකාරය'),
+                  ),
                   subtitle: Text(
                     t(
                       _language,
                       'Keep the experience local and anonymous',
-                      'අත්දැකීම local සහ anonymous තබාගන්න',
+                      'අත්දැකීම උපාංගය තුළම සහ අනන්‍යතාව රහිතව තබාගන්න',
                     ),
                   ),
                   onChanged: (value) {
@@ -2466,7 +3058,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   t(
                     _language,
                     'This Flutter starter app keeps data in memory and demonstrates a private mental health support flow with bilingual UI.',
-                    'මෙය memory තුළ data තබාගෙන bilingual UI සමඟ පෞද්ගලික මානසික සෞඛ්‍ය සහාය flow එකක් පෙන්වන Flutter starter app එකකි.',
+                    'මෙය මතකයේ දත්ත තබාගෙන ද්විභාෂා අතුරුමුහුණතක් සමඟ පෞද්ගලික මානසික සෞඛ්‍ය සහාය ප්‍රවාහයක් පෙන්වන Flutter ආදර්ශ යෙදුමකි.',
                   ),
                 ),
               ],
@@ -2508,7 +3100,7 @@ class ProgressScreen extends StatelessWidget {
             children: [
               Expanded(
                 child: MetricCard(
-                  title: t(language, 'Current streak', 'දැනට streak'),
+                  title: t(language, 'Current streak', 'දැනට අඛණ්ඩතාව'),
                   value: '$streak',
                   subtitle: t(language, 'days', 'දින'),
                   icon: Icons.bolt_rounded,
@@ -2519,7 +3111,7 @@ class ProgressScreen extends StatelessWidget {
               const SizedBox(width: 14),
               Expanded(
                 child: MetricCard(
-                  title: t(language, 'Chat check-ins', 'Chat check-ins'),
+                  title: t(language, 'Chat check-ins', 'කතාබස් සටහන්'),
                   value: '$chatMessages',
                   subtitle: t(language, 'messages shared', 'බෙදාගත් පණිවිඩ'),
                   icon: Icons.chat_bubble_rounded,
@@ -2539,7 +3131,7 @@ class ProgressScreen extends StatelessWidget {
                   subtitle: t(
                     language,
                     'breathing and grounding',
-                    'හුස්ම සහ grounding',
+                    'හුස්ම සහ සන්සුන් කරගැනීම',
                   ),
                   icon: Icons.spa_rounded,
                   iconColor: const Color(0xFF27AE60),
@@ -2549,7 +3141,7 @@ class ProgressScreen extends StatelessWidget {
               const SizedBox(width: 14),
               Expanded(
                 child: MetricCard(
-                  title: t(language, 'Sessions', 'Sessions'),
+                  title: t(language, 'Sessions', 'සැසි'),
                   value: '$completedSessions',
                   subtitle: t(
                     language,
@@ -2574,7 +3166,7 @@ class ProgressScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  t(language, 'Mood journey', 'Mood journey'),
+                  t(language, 'Mood journey', 'මනෝභාව ගමන'),
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 10),
@@ -2586,7 +3178,7 @@ class ProgressScreen extends StatelessWidget {
                   t(
                     language,
                     'Your progress here is not about perfection. It is about noticing, checking in, and choosing care repeatedly.',
-                    'මෙහි ප්‍රගතිය පරිපූර්ණත්වය ගැන නොවේ. එය ඔබ ගැන සැලකිලිමත් වෙමින් නැවත නැවත හඳුනාගෙන check-in කරන එක ගැනයි.',
+                    'මෙහි ප්‍රගතිය පරිපූර්ණත්වය ගැන නොවේ. එය ඔබ ගැන සැලකිලිමත් වෙමින් නැවත නැවත හඳුනාගෙන සහාය තෝරාගැනීම ගැනයි.',
                   ),
                 ),
               ],
@@ -2904,6 +3496,42 @@ String exerciseDescription(AppLanguage language, ExerciseModel exercise) {
   return t(language, exercise.descriptionEnglish, exercise.descriptionSinhala);
 }
 
+DoctorProfile? doctorById(String? id) {
+  if (id == null) {
+    return null;
+  }
+  for (final doctor in kDoctors) {
+    if (doctor.id == id) {
+      return doctor;
+    }
+  }
+  return null;
+}
+
+String doctorName(AppLanguage language, DoctorProfile doctor) {
+  return t(language, doctor.nameEnglish, doctor.nameSinhala);
+}
+
+String doctorSpecialty(AppLanguage language, DoctorProfile doctor) {
+  return t(language, doctor.specialtyEnglish, doctor.specialtySinhala);
+}
+
+String doctorApproach(AppLanguage language, DoctorProfile doctor) {
+  return t(language, doctor.approachEnglish, doctor.approachSinhala);
+}
+
+String doctorAvailability(AppLanguage language, DoctorProfile doctor) {
+  return t(language, doctor.availabilityEnglish, doctor.availabilitySinhala);
+}
+
+String doctorMode(AppLanguage language, DoctorProfile doctor) {
+  return t(language, doctor.modeEnglish, doctor.modeSinhala);
+}
+
+String doctorLanguages(AppLanguage language, DoctorProfile doctor) {
+  return t(language, doctor.languagesEnglish, doctor.languagesSinhala);
+}
+
 String currentPhaseLabel(
   AppLanguage language,
   ExerciseModel exercise,
@@ -2953,9 +3581,9 @@ List<MoodEntry> _seedMoodEntries() {
 const List<ExerciseModel> kExercises = [
   ExerciseModel(
     titleEnglish: 'Box breathing',
-    titleSinhala: 'Box breathing',
+    titleSinhala: 'චතුරස්‍ර හුස්ම',
     descriptionEnglish: 'A steady 4-4-4-4 rhythm to slow the nervous system.',
-    descriptionSinhala: '4-4-4-4 රිද්මයකින් nervous system එක සන්සුන් කරන්න.',
+    descriptionSinhala: '4-4-4-4 රිද්මයකින් ශරීරය සහ මනස සන්සුන් කරන්න.',
     totalSeconds: 48,
     icon: Icons.crop_square_rounded,
     phases: [
@@ -2996,9 +3624,9 @@ const List<ExerciseModel> kExercises = [
   ),
   ExerciseModel(
     titleEnglish: 'Grounding reset',
-    titleSinhala: 'Grounding reset',
+    titleSinhala: 'සන්සුන්කරණ නැවත පිහිටුවීම',
     descriptionEnglish: 'Slow breathing with a short pause to settle the body.',
-    descriptionSinhala: 'ශරීරය සන්සුන් කරන්න හෙමින් හුස්ම හා කෙටි විරාමය.',
+    descriptionSinhala: 'ශරීරය සන්සුන් කිරීමට හෙමින් හුස්ම හා කෙටි විරාමයක්.',
     totalSeconds: 60,
     icon: Icons.spa_rounded,
     phases: [
@@ -3013,5 +3641,62 @@ const List<ExerciseModel> kExercises = [
         seconds: 5,
       ),
     ],
+  ),
+];
+
+const List<DoctorProfile> kDoctors = [
+  DoctorProfile(
+    id: 'nirmala',
+    nameEnglish: 'Dr. Nirmala Perera',
+    nameSinhala: 'වෛද්‍ය නිර්මලා පෙරේරා',
+    specialtyEnglish: 'Child and adolescent counselor',
+    specialtySinhala: 'ළමා සහ යෞවන උපදේශකවරිය',
+    approachEnglish:
+        'Gentle online counseling for stress, fear, and post-disaster anxiety.',
+    approachSinhala:
+        'ආපදා අනතුරුපසුව ඇතිවන බිය, ආතතිය, සහ කනස්සල්ල සඳහා මෘදු මාර්ගගත උපදේශනය.',
+    availabilityEnglish: 'Today at 5:30 PM',
+    availabilitySinhala: 'අද සවස 5:30 ට',
+    modeEnglish: 'Video or audio',
+    modeSinhala: 'වීඩියෝ හෝ හඬ ඇමතුම',
+    languagesEnglish: 'English, Sinhala',
+    languagesSinhala: 'ඉංග්‍රීසි, සිංහල',
+    isAvailableToday: true,
+  ),
+  DoctorProfile(
+    id: 'sameera',
+    nameEnglish: 'Dr. Sameera Fernando',
+    nameSinhala: 'වෛද්‍ය සමීර ප්‍රනාන්දු',
+    specialtyEnglish: 'Trauma-informed psychologist',
+    specialtySinhala: 'ආඝාතය පිළිබඳ පුහුණු මනෝවිද්‍යාඥයා',
+    approachEnglish:
+        'Supports youth with grounding, sleep difficulty, and emotional recovery.',
+    approachSinhala:
+        'තරුණයන්ට සන්සුන් කිරීමේ ක්‍රම, නින්දේ අපහසුතා, සහ හැඟීම් යථා තත්ත්වයට ගෙන ඒම සඳහා සහාය දේ.',
+    availabilityEnglish: 'Today at 7:00 PM',
+    availabilitySinhala: 'අද රාත්‍රී 7:00 ට',
+    modeEnglish: 'Video session',
+    modeSinhala: 'වීඩියෝ සැසිය',
+    languagesEnglish: 'Sinhala, English',
+    languagesSinhala: 'සිංහල, ඉංග්‍රීසි',
+    isAvailableToday: true,
+  ),
+  DoctorProfile(
+    id: 'kavindi',
+    nameEnglish: 'Counselor Kavindi Silva',
+    nameSinhala: 'උපදේශිකා කාවින්දි සිල්වා',
+    specialtyEnglish: 'School mental health support',
+    specialtySinhala: 'පාසල් මානසික සෞඛ්‍ය සහාය',
+    approachEnglish:
+        'Focused on exam stress, family distress, and confidence rebuilding.',
+    approachSinhala:
+        'විභාග ආතතිය, පවුල් ගැටලු, සහ විශ්වාසය නැවත ගොඩනැගීම කෙරෙහි අවධානය යොමු කරයි.',
+    availabilityEnglish: 'Tomorrow at 4:00 PM',
+    availabilitySinhala: 'හෙට සවස 4:00 ට',
+    modeEnglish: 'Chat and audio',
+    modeSinhala: 'කතාබස් සහ හඬ ඇමතුම',
+    languagesEnglish: 'Sinhala',
+    languagesSinhala: 'සිංහල',
+    isAvailableToday: false,
   ),
 ];

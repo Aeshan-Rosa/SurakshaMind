@@ -7,6 +7,11 @@ void main() {
     await tester.pumpWidget(const SurakshaMindApp());
 
     expect(find.text('Suraksha Mind'), findsOneWidget);
+    expect(find.textContaining('Choose your language'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('language-english')));
+    await tester.pumpAndSettle();
+
     expect(find.text('A calm space for difficult days'), findsOneWidget);
 
     await tester.tap(find.text('Skip'));
